@@ -1,0 +1,25 @@
+# 0.6
+
+Strength (each alone, 12000 nodes a move against the same build without it, Elo with 95% interval):
+
+- Network retrained on 2.4M positions (warm start from 0.5): +56 [+25, +88].
+- Continuation history and capture history together: +20 [-3, +43]. Kept, though not proven at 95%.
+- Network updates are computed only when a position is evaluated: same search tree, about 10% more nodes/s
+  in `bench`. No speed gain over 0.5 in real play, because the new histories cost about as much.
+
+Whole engine against 0.5 at 10+0.1, 400 games: 106 won, 211 drawn, 83 lost, about +20 [-3, +44].
+
+Protocol and app:
+
+- Invalid FENs are refused and the previous position kept; bad `go`/`setoption` values are reported, not fatal.
+- Added `go nodes`, `mate`, `searchmoves`, `ponder`/`ponderhit`, Ponder, Move Overhead, Clear Hash, `bench`,
+  multi-move PV and `hashfull`. Threads may now be set up to 64.
+- Time per move is computed from the clock after the overhead is subtracted.
+- Android: the game is saved and restored; analysis resumes after a pause.
+- The signing key is no longer in the source tree.
+- Validation data is now held out by game. Added tools for matches (SPRT), tactics, protocol and thread tests.
+
+Tried and rejected (no gain or weaker): singular extensions (-19), ProbCut (-32), reducing bad captures (-29),
+check extensions at every depth (+1), history pruning (+1), LMR divisor 1.90/2.70, aspiration window 12/35,
+reverse futility margin 70 (no gain) and 110 (+15, inside the noise), a 128-neuron network (+3, slower), network
+share 0.35 (-3), 0.75 (-60) and 1.0 (about -190), a network trained from scratch (-8).

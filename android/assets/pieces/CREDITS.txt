@@ -1,0 +1,3 @@
+Chess pieces by Colin M.L. Burnett ("cburnett"), licensed GPL version 2 or later
+(https://www.gnu.org/licenses/gpl-2.0.txt). Source SVGs:
+https://github.com/lichess-org/lila/tree/master/public/piece/cburnett

@@ -1,0 +1,10 @@
+out/
+results/
+*.keystore
+*.jks
+*.apk
+*.jar
+*.log
+__pycache__/
+android/assets/nn.bin
+android/assets/openings/
