@@ -396,7 +396,7 @@ public final class Search {
                 Move m = pick(ply, i, count);
                 if (!check) {
                     if (ranks[ply][i] < 0) break;                       // only losing captures remain
-                    if (m.promotion == 0 && stand + Evaluator.VALUE[Math.abs(b.sq[m.to])] + 200 <= alpha
+                    if (m.promotion == 0 && stand + Evaluator.VALUE[Math.abs(b.sq[m.to])] + 300 <= alpha
                             && b.sq[m.to] != 0) continue;
                 }
                 if (!b.isLegal(m)) continue;

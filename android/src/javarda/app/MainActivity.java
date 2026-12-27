@@ -79,7 +79,7 @@ public final class MainActivity extends Activity {
         try {
             javarda.Network.load(getAssets().open("nn.bin"));     // before any Board is created
         } catch (IOException e) {
-            android.util.Log.w("Javarda", "No network, using the hand-written evaluation", e);
+            android.util.Log.w("JavaRDA", "No network, using the hand-written evaluation", e);
         }
         new Thread(new Runnable() {
             @Override public void run() { book(); }          // load ahead of the first move
@@ -123,7 +123,7 @@ public final class MainActivity extends Activity {
                 for (char c = 'a'; c <= 'e'; c++)
                     loading.load(new InputStreamReader(getAssets().open("openings/" + c + ".tsv"), "UTF-8"));
             } catch (IOException e) {
-                android.util.Log.e("Javarda", "Could not load the opening book", e);
+                android.util.Log.e("JavaRDA", "Could not load the opening book", e);
             }
             book = loading;
         }
@@ -153,10 +153,10 @@ public final class MainActivity extends Activity {
         next();
     }
 
-    /** Takes back your last move and any reply, so it is your turn again. Works while Javarda thinks. */
+    /** Takes back your last move and any reply, so it is your turn again. Works while JavaRDA thinks. */
     private void undo() {
         boolean myTurn = game.board().whiteToMove == humanWhite;
-        // Playing Black, Javarda's first move alone is not something you can take back.
+        // Playing Black, JavaRDA's first move alone is not something you can take back.
         int count = myTurn ? 2 : 1;
         if (!humanWhite && game.history().size() < 2) return;
         if (game.history().size() < count) return;

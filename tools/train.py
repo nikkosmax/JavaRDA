@@ -1,4 +1,4 @@
-"""Train Javarda's network. Usage: python3 train.py out.bin hidden blend data1.bin [data2.bin ...]
+"""Train JavaRDA's network. Usage: python3 train.py out.bin hidden blend data1.bin [data2.bin ...]
 Set INIT=old.bin to continue from an existing network (hidden may be larger than the old one)."""
 import os, struct, sys
 from array import array

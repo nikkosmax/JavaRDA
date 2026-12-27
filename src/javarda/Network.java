@@ -6,7 +6,7 @@ import java.io.InputStream;
 
 /**
  * Small efficiently updatable network: 768 piece-square inputs seen from each side, one hidden layer
- * with clipped ReLU, one output. Trained only on Javarda's own games (see tools/).
+ * with clipped ReLU, one output. Trained only on JavaRDA's own games (see tools/).
  */
 public final class Network {
     static Network active;

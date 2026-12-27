@@ -1,3 +1,10 @@
+# 0.7.1
+
+- Search: the quiescence delta margin went from 200 to 300. Against 0.7: 500 games at 12000 nodes a move, +36
+  [+12, +60]; 239 games at 5+0.05, +39 [+11, +69].
+- Tried and not kept: correction history (-13), and other changes to null move, reductions and pruning margins
+  (none clearly better).
+
 # 0.7
 
 - Network: 128 hidden units (was 64), trained on 16.1M self-play positions. Against the previous 128-unit
