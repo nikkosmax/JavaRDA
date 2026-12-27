@@ -1,4 +1,4 @@
-# JavaRDA 0.6
+# JavaRDA 0.7
 
 **Java Recursive Depth Analyzer**, a chess engine and Android app.
 
@@ -76,16 +76,16 @@ keep it only if it wins.
 ## Training the network
 
     javac -d out/gen src/javarda/*.java tools/DataGen.java
-    java -cp out/gen javarda.DataGen data1.bin 60 101 net/nn-0.5.bin   # minutes, seed, labelling network
-    INIT=net/nn-0.5.bin python3 tools/train.py new.bin 64 0.5 data*.bin
+    java -cp out/gen javarda.DataGen data1.bin 60 101 net/nn.bin   # minutes, seed, labelling network
+    INIT=net/nn.bin python3 tools/train.py new.bin 128 0.5 data*.bin
 
-The 0.6 network used 2.4 million self-play positions from six such runs (6000 nodes a move). The data is not
+The 0.7 network was trained on 16.1 million self-play positions at 6000 nodes a move (0.6 used 2.4 million). The data is not
 shipped. Held-out error did not predict playing strength here, so judge networks by matches.
 
 ## Layout
 
     src/javarda/    Board, Move, Game, Attacks (rules); Search, Table; Evaluator, Network; Book; Uci
-    net/            nn.bin (current), nn-0.5.bin (previous, for comparison and training)
+    net/            nn.bin (current), nn-0.6.bin (previous, for comparison)
     tools/          tests, matches, tactics, data generator, trainer
     openings/       lichess-org/chess-openings tables (CC0)
     android/        touch board for Android

@@ -1,3 +1,10 @@
+# 0.7
+
+- Network: 128 hidden units (was 64), trained on 16.1M self-play positions. Against the previous 128-unit
+  network, 600 games at 12000 nodes a move: 256 won, 185 drawn, 159 lost, +57 [+34, +80].
+- Trainer: stores positions compactly and builds inputs batch by batch. Same output as before; on 1.45M
+  positions peak memory fell from 2120 MB to 293 MB.
+
 # 0.6
 
 Strength (each alone, 12000 nodes a move against the same build without it, Elo with 95% interval):

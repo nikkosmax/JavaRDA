@@ -29,5 +29,5 @@ if [ ! -f "$KEYSTORE" ]; then
     keytool -genkeypair -keystore "$KEYSTORE" -storepass android -keypass android \
         -alias debug -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Javarda Debug"
 fi
-apksigner sign --ks "$KEYSTORE" --ks-pass "pass:${JAVARDA_KEYSTORE_PASS:-android}" --out out/javarda-0.6.apk out/aligned.apk
-apksigner verify out/javarda-0.6.apk
+apksigner sign --ks "$KEYSTORE" --ks-pass "pass:${JAVARDA_KEYSTORE_PASS:-android}" --out out/javarda-0.7.apk out/aligned.apk
+apksigner verify out/javarda-0.7.apk

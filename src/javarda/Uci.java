@@ -8,7 +8,7 @@ import java.util.List;
 
 /** Entry point: speaks UCI on standard input and output. Bad input is reported, never fatal. */
 public final class Uci {
-    public static final String VERSION = "JavaRDA 0.6";
+    public static final String VERSION = "JavaRDA 0.7";
     private static final int MAX_THREADS = 64;
     private static Game game;
     private static Search search;
