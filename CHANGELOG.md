@@ -1,3 +1,9 @@
+# 0.7.2
+
+- Search: singular extensions from depth 8. Against 0.7.1 at 8+0.08: 333 games, 83 won, 202 drawn, 48 lost,
+  +37 [+13, +60] (the run stopped on passing SPRT, so the true gain is likely somewhat smaller).
+- The same from depth 7 showed no gain on the clock (-8 [-45, +30], 138 games).
+
 # 0.7.1
 
 - Search: the quiescence delta margin went from 200 to 300. Against 0.7: 500 games at 12000 nodes a move, +36

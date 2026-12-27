@@ -12,6 +12,8 @@ public final class Search {
     private static final int INF = 1000000, MAX_PLY = 96, WIN = MATE - 500;
     // Tuning knobs (-Djv.name=value) for tools/tune.sh.
     private static final int RFP = Integer.getInteger("jv.rfp", 85), ASPIRATION = Integer.getInteger("jv.asp", 20);
+    // Singular extensions: least depth at which to test, and how far the other moves must fall short per ply.
+    private static final int SED = Integer.getInteger("jv.sed", 8), SEM = Integer.getInteger("jv.sem", 2);
     private static final double LMR_DIV = Integer.getInteger("jv.lmrdiv", 225) / 100.0;
     private static final int[][] REDUCTION = new int[64][64];
     static {
@@ -147,6 +149,8 @@ public final class Search {
         private final Move[][] killers = new Move[MAX_PLY + 2][2];
         private final Move[][] counters = new Move[13][64];
         private final int[] evals = new int[MAX_PLY + 2];
+        private final int[] excluded = new int[MAX_PLY + 2];    // move left out by a singularity test
+        private int rootDepth;
         private final long[] keys;          // game history followed by the current line
         private int keyCount;
         private final List<Move> rootMoves;
@@ -208,6 +212,7 @@ public final class Search {
         }
 
         private int root(int depth, int alpha, int beta) {
+            rootDepth = depth;
             Board b = boards[0];
             boolean check = b.inCheck(b.whiteToMove);
             keys[keyCount++] = b.key();
@@ -272,12 +277,13 @@ public final class Search {
             }
             boolean pv = beta - alpha > 1;
 
+            final int skip = excluded[ply];
             long entry = table.probe(key);
             int tableMove = 0, tableScore = 0;
             if (entry != 0) {
                 tableMove = Table.move(entry);
                 tableScore = fromTable(Table.score(entry), ply);
-                if (!pv && Table.depth(entry) >= depth && b.halfmoveClock < 90) {
+                if (!pv && skip == 0 && Table.depth(entry) >= depth && b.halfmoveClock < 90) {
                     int bound = Table.bound(entry);
                     if (bound == Table.EXACT || bound == Table.LOWER && tableScore >= beta
                             || bound == Table.UPPER && tableScore <= alpha) return tableScore;
@@ -287,7 +293,7 @@ public final class Search {
             int eval = check ? -INF : entry != 0 && Table.eval(entry) > -16000 ? Table.eval(entry) : Evaluator.evaluate(b);
             evals[ply] = eval;
             boolean improving = !check && ply >= 2 && eval > evals[ply - 2];
-            if (!pv && !check && Math.abs(beta) < WIN) {
+            if (!pv && !check && skip == 0 && Math.abs(beta) < WIN) {
                 int estimate = eval;
                 if (entry != 0 && Table.bound(entry) != (tableScore > eval ? Table.UPPER : Table.LOWER)
                         && Math.abs(tableScore) < WIN) estimate = tableScore;
@@ -309,6 +315,18 @@ public final class Search {
             }
             if (tableMove == 0 && depth >= 4) depth--;   // unknown position: look shallower first
 
+            // Singular extension: if every other move falls well short of the stored one, search that one deeper.
+            int extension = 0;
+            if (ply > 0 && skip == 0 && depth >= SED && tableMove != 0 && ply < 2 * rootDepth
+                    && Table.depth(entry) >= depth - 3 && Table.bound(entry) != Table.UPPER && Math.abs(tableScore) < WIN) {
+                int bar = tableScore - SEM * depth;
+                excluded[ply] = tableMove;
+                int s = negamax(b, (depth - 1) / 2, bar - 1, bar, ply, false, previous);
+                excluded[ply] = 0;
+                if (s < bar) extension = 1;
+                else if (bar >= beta) return bar;                  // several moves beat beta: stop here
+            }
+
             Move[] list = lists[ply];
             int count = b.generate(list, false);
             rate(b, ply, count, tableMove, previous);
@@ -316,7 +334,7 @@ public final class Search {
             int best = -INF, bestCode = 0, searched = 0, quietCount = 0, original = alpha;
             for (int i = 0; i < count; i++) {
                 Move m = pick(ply, i, count);
-                if (!b.isLegal(m)) continue;
+                if (m.code == skip && skip != 0 || !b.isLegal(m)) continue;
                 boolean quiet = isQuiet(b, m);
                 boolean prunable = !check && ply > 0 && best > -WIN && !pv;
                 if (prunable && !quiet && depth <= 5 && ranks[ply][i] < 0 && !see(b, m, -90 * depth)) continue;
@@ -332,7 +350,7 @@ public final class Search {
                 played[ply + 1] = (child.sq[m.to] + 6) * 64 + m.to;
                 int s, next = depth - 1;
                 if (searched == 0) {
-                    s = -negamax(child, next, -beta, -alpha, ply + 1, true, m);
+                    s = -negamax(child, next + (m.code == tableMove ? extension : 0), -beta, -alpha, ply + 1, true, m);
                 } else {
                     int cut = 0;
                     if (quiet && depth >= 3 && searched >= (pv ? 3 : 2)) {
@@ -361,8 +379,8 @@ public final class Search {
                 if (quiet && quietCount < 64) quiets[ply][quietCount++] = m;
             }
             keyCount--;
-            if (searched == 0) return check ? -MATE + ply : 0;
-            table.store(key, bestCode, toTable(best, ply), check ? -16000 : eval, depth,
+            if (searched == 0) return skip != 0 ? alpha : check ? -MATE + ply : 0;
+            if (skip == 0) table.store(key, bestCode, toTable(best, ply), check ? -16000 : eval, depth,
                     best >= beta ? Table.LOWER : best > original ? Table.EXACT : Table.UPPER);
             return best;
         }

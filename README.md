@@ -1,4 +1,4 @@
-# JavaRDA 0.7.1
+# JavaRDA 0.7.2
 
 **Java Recursive Depth Analyzer**, a chess engine and Android app.
 
