@@ -1,5 +1,8 @@
 # Unreleased
 
+- New network, same shape, trained on about 31 million positions (0.7.2 used 16.1 million): +51 Elo [+22, +81] against
+  the previous one over 363 self-play games at 12000 nodes a move (SPRT stopped there). The Stockfish figure has not
+  been measured with it.
 - `Hash` may now be set up to 8192 MB (was 1024). Java needs a heap to match (`java -Xmx10g -jar javarda.jar` for
   8192); if it does not fit, the size is halved until it does. Tested up to 4096 MB. No strength gain is claimed.
 - `bench` no longer crashes when the hash does not fit in memory.

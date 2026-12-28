@@ -79,7 +79,7 @@ keep it only if it wins.
     java -cp out/gen javarda.DataGen data1.bin 60 101 net/nn.bin   # minutes, seed, labelling network
     INIT=net/nn.bin python3 tools/train.py new.bin 128 0.5 data*.bin
 
-The 0.7 network was trained on 16.1 million self-play positions at 6000 nodes a move (0.6 used 2.4 million). The data is not
+The current network was trained on about 31 million self-play positions at 6000 nodes a move (0.6 used 2.4 million). The data is not
 shipped. Held-out error did not predict playing strength here, so judge networks by matches.
 
 ## Layout
