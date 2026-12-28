@@ -53,7 +53,7 @@ cannot be installed over an earlier version.
 
 ## Options
 
-`Threads` (default 1; use at most the number of physical cores), `Hash` in MB (default 64), `OwnBook`, `Ponder`,
+`Threads` (default 1; use at most the number of physical cores), `Hash` in MB (default 64, at most 8192; large sizes need a matching `-Xmx`), `OwnBook`, `Ponder`,
 `Move Overhead`, `Clear Hash`. `go` accepts clocks, `depth`, `nodes`, `movetime`, `mate`, `searchmoves`,
 `infinite`, `ponder` and `perft`. `bench [depth]` searches fixed positions and reports nodes, speed and the share
 of beta cut-offs made by the first move.

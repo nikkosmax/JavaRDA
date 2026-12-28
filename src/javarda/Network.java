@@ -15,6 +15,7 @@ public final class Network {
     private final int size;
     private final int[][] weights;           // [input][hidden]
     private final int[] bias, output;        // output: side to move first, then the other side
+    private final int[] outputThem;          // the second half of output
     private final int outputBias;
     private final float blend;               // share of the network; the rest is the hand-written evaluation
 
@@ -28,6 +29,10 @@ public final class Network {
         for (int i = 0; i < size; i++) bias[i] = in.readShort();
         for (int i = 0; i < output.length; i++) output[i] = in.readShort();
         outputBias = in.readInt();
+        outputThem = java.util.Arrays.copyOfRange(output, size, 2 * size);
+        long reach = 0;
+        for (int w : output) reach += Math.abs(w) * (long) QA;
+        if (reach > Integer.MAX_VALUE) throw new IOException("output weights too large");
     }
 
     /** Call before creating any Board. Passing null switches the network off. */
@@ -84,15 +89,19 @@ public final class Network {
         return weights[((piece < 0 ? 0 : 6) + type) * 64 + (square ^ 56)];
     }
 
+    private static int half(int[] acc, int[] out, int n) {
+        int sum = 0;
+        for (int i = 0; i < n; i++) sum += Math.max(0, Math.min(QA, acc[i])) * out[i];
+        return sum;
+    }
+
     /** Centipawns for the side to move, blended with the hand-written score when blend is below 1. */
     int evaluate(Board b) {
         b.materialise();
         int[] us = b.whiteToMove ? b.accWhite : b.accBlack, them = b.whiteToMove ? b.accBlack : b.accWhite;
-        long sum = outputBias;
-        for (int i = 0; i < size; i++) {
-            sum += Math.max(0, Math.min(QA, us[i])) * output[i];
-            sum += Math.max(0, Math.min(QA, them[i])) * output[size + i];
-        }
+        // Plain int sums over two arrays, a shape the JIT can turn into vector instructions. The constructor
+        // checks that they cannot overflow.
+        long sum = (long) outputBias + half(us, output, size) + half(them, outputThem, size);
         int net = (int) (sum * SCALE / (QA * QB));
         return blend >= 1 ? net : (int) (blend * net + (1 - blend) * Evaluator.handWritten(b));
     }

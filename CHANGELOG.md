@@ -1,3 +1,13 @@
+# Unreleased
+
+- `Hash` may now be set up to 8192 MB (was 1024). Java needs a heap to match (`java -Xmx10g -jar javarda.jar` for
+  8192); if it does not fit, the size is halved until it does. Tested up to 4096 MB. No strength gain is claimed.
+- `bench` no longer crashes when the hash does not fit in memory.
+- Speed: the network's output sum is now a loop the JIT can vectorise. Same search tree (identical node counts),
+  about 9-18% more nodes/s in `bench` on the development machine.
+- Tried and not kept, each at 8+0.08 against the faster build: double extensions (margin 25), 1000 games,
+  +12 [-2, +25]; negative extensions, 1000 games, 0 [-13, +13].
+
 # 0.7.2
 
 - Search: singular extensions from depth 8. Against 0.7.1 at 8+0.08: 333 games, 83 won, 202 drawn, 48 lost,

@@ -18,7 +18,7 @@ public final class Table {
 
     public Table(int megabytes) {
         long wanted = Math.max(1, megabytes) * 1024L * 1024L / (WAYS * 16);
-        int buckets = (int) Long.highestOneBit(Math.min(wanted, 1L << 24));
+        int buckets = (int) Long.highestOneBit(Math.min(wanted, 1L << 27));
         slots = new long[buckets * WAYS * 2];
         mask = buckets - 1;
     }

@@ -57,7 +57,7 @@ public final class Uci {
         if (t[0].equals("uci")) {
             System.out.println("id name " + VERSION + "\nid author the JavaRDA project");
             System.out.println("option name OwnBook type check default true");
-            System.out.println("option name Hash type spin default 64 min 1 max 1024");
+            System.out.println("option name Hash type spin default 64 min 1 max 8192");
             System.out.println("option name Threads type spin default 1 min 1 max " + MAX_THREADS);
             System.out.println("option name Ponder type check default false");
             System.out.println("option name Move Overhead type spin default 50 min 0 max 5000");
@@ -112,7 +112,7 @@ public final class Uci {
     private static void bench(int depth) {
         long nodes = 0, cuts = 0, first = 0, millis = 0;
         for (String fen : BENCH) {
-            Search s = new Search(new Table(hashMb), threads);
+            Search s = new Search(newTable(), threads);
             Board b = Board.fromFen(fen);
             long t0 = System.nanoTime();
             Move best = s.bestMove(b, new java.util.ArrayList<Long>(), depth, Long.MAX_VALUE, null);
@@ -133,8 +133,9 @@ public final class Uci {
             if (table != null) table.clear();
         } else if (line.contains("name ownbook")) ownBook = value.equals("true");
         else if (line.contains("name hash")) {
-            hashMb = number(value, 1, 1024, hashMb);
+            hashMb = number(value, 1, 8192, hashMb);
             table = null;
+            search = null;
         } else if (line.contains("name threads")) threads = number(value, 1, MAX_THREADS, threads);
         else if (line.contains("name move overhead")) overhead = number(value, 0, 5000, overhead);
         else if (!line.contains("name ponder")) System.out.println("info string unknown option");
@@ -151,14 +152,19 @@ public final class Uci {
     }
 
     private static Table table() {
-        for (int mb = hashMb; table == null; mb /= 2) {
-            try { table = new Table(mb); }
+        if (table == null) table = newTable();
+        return table;
+    }
+
+    /** A table of the requested size, or of the largest halving of it that fits in memory. */
+    private static Table newTable() {
+        for (int mb = hashMb; ; mb /= 2) {
+            try { return new Table(mb); }
             catch (OutOfMemoryError e) {
                 if (mb <= 1) throw e;
                 System.out.println("info string not enough memory for " + mb + " MB hash");
             }
         }
-        return table;
     }
 
     private static void position(String[] t) {
