@@ -6,7 +6,7 @@ import java.io.InputStream;
 
 /**
  * Small efficiently updatable network: 768 piece-square inputs seen from each side, one hidden layer
- * with clipped ReLU, one output. Trained only on JavaRDA's own games (see tools/).
+ * with clipped ReLU, and one output per bucket, chosen by how many pieces are on the board. Trained only on JavaRDA's own games (see tools/).
  */
 public final class Network {
     static Network active;
@@ -14,25 +14,36 @@ public final class Network {
 
     private final int size;
     private final int[][] weights;           // [input][hidden]
-    private final int[] bias, output;        // output: side to move first, then the other side
-    private final int[] outputThem;          // the second half of output
-    private final int outputBias;
+    private final int[] bias;
+    private final int[][] outputUs, outputThem;   // [bucket][hidden]: side to move, then the other side
+    private final int[] outputBias;               // [bucket]
+    private final int buckets;
     private final float blend;               // share of the network; the rest is the hand-written evaluation
 
     private Network(DataInputStream in) throws IOException {
-        size = in.readInt();
+        // The first word is the hidden size; its upper half holds the bucket count, left at 0 for a single output.
+        int shape = in.readInt();
+        size = shape & 0xffff;
+        buckets = Math.max(1, shape >>> 16);
         blend = in.readFloat();
         weights = new int[768][size];
         bias = new int[size];
-        output = new int[2 * size];
+        outputUs = new int[buckets][size];
+        outputThem = new int[buckets][size];
+        outputBias = new int[buckets];
         for (int[] row : weights) for (int i = 0; i < size; i++) row[i] = in.readShort();
         for (int i = 0; i < size; i++) bias[i] = in.readShort();
-        for (int i = 0; i < output.length; i++) output[i] = in.readShort();
-        outputBias = in.readInt();
-        outputThem = java.util.Arrays.copyOfRange(output, size, 2 * size);
+        for (int k = 0; k < buckets; k++) {
+            for (int i = 0; i < size; i++) outputUs[k][i] = in.readShort();
+            for (int i = 0; i < size; i++) outputThem[k][i] = in.readShort();
+        }
         long reach = 0;
-        for (int w : output) reach += Math.abs(w) * (long) QA;
-        if (reach > Integer.MAX_VALUE) throw new IOException("output weights too large");
+        for (int k = 0; k < buckets; k++) {
+            outputBias[k] = in.readInt();
+            reach = 0;
+            for (int i = 0; i < size; i++) reach += (Math.abs(outputUs[k][i]) + Math.abs(outputThem[k][i])) * (long) QA;
+            if (reach > Integer.MAX_VALUE) throw new IOException("output weights too large");
+        }
     }
 
     /** Call before creating any Board. Passing null switches the network off. */
@@ -101,7 +112,9 @@ public final class Network {
         int[] us = b.whiteToMove ? b.accWhite : b.accBlack, them = b.whiteToMove ? b.accBlack : b.accWhite;
         // Plain int sums over two arrays, a shape the JIT can turn into vector instructions. The constructor
         // checks that they cannot overflow.
-        long sum = (long) outputBias + half(us, output, size) + half(them, outputThem, size);
+        int k = buckets == 1 ? 0
+                : Math.max(0, Math.min(buckets - 1, (Long.bitCount(b.white | b.black) - 2) * buckets / 32));
+        long sum = (long) outputBias[k] + half(us, outputUs[k], size) + half(them, outputThem[k], size);
         int net = (int) (sum * SCALE / (QA * QB));
         return blend >= 1 ? net : (int) (blend * net + (1 - blend) * Evaluator.handWritten(b));
     }

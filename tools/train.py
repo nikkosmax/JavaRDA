@@ -1,5 +1,6 @@
 """Train JavaRDA's network. Usage: python3 train.py out.bin hidden blend data1.bin [data2.bin ...]
-Set INIT=old.bin to continue from an existing network (hidden may be larger than the old one)."""
+Set INIT=old.bin to continue from an existing network (hidden may be larger than the old one).
+Set BUCKETS=8 for eight outputs chosen by piece count; a single-output INIT network is copied into all of them."""
 import os, struct, sys
 from array import array
 import numpy as np
@@ -25,7 +26,12 @@ def read(paths):
             i = end
     return codes, counts, stm, score, result
 
-out, hidden, blend = sys.argv[1], int(sys.argv[2]), float(sys.argv[3])
+out, hidden, blend = sys.argv[1], int(sys.argv[2]) & 0xffff, float(sys.argv[3])     # hidden may be a header word
+init = open(os.environ['INIT'], 'rb').read() if os.environ.get('INIT') else None
+old_shape = struct.unpack_from('>i', init)[0] if init else 0
+old, old_buckets = old_shape & 0xffff, max(1, old_shape >> 16)
+buckets = int(os.environ.get('BUCKETS') or old_buckets)
+assert 1 <= buckets <= 32 and old_buckets in (1, buckets), 'bucket counts do not fit'
 # Validation is the last 5% of every data file: DataGen writes game after game, so whole games are held out and
 # no held-out position has a sibling from the same game in the training set (bar the one game on the boundary).
 codes, counts, stm = bytearray(), bytearray(), bytearray()
@@ -70,19 +76,19 @@ print('positions', N, 'held out', len(held_index), flush=True)
 
 W = rng.normal(0, 0.05, (768, hidden)).astype(np.float32)
 b = np.full(hidden, 0.1, np.float32)
-v = rng.normal(0, 0.05, 2 * hidden).astype(np.float32)
-c = np.zeros(1, np.float32)
+v = np.repeat(rng.normal(0, 0.05, (1, 2 * hidden)), buckets, axis=0).astype(np.float32)     # [bucket, both sides]
+c = np.zeros(buckets, np.float32)
 base_lr = 0.006
-if os.environ.get('INIT'):
-    raw = open(os.environ['INIT'], 'rb').read()
-    old, _ = struct.unpack_from('>if', raw, 0)
-    a = np.frombuffer(raw, '>i2', 768 * old + 3 * old, 8).astype(np.float32)
+if init:
+    n_old = 768 * old + old + 2 * old * old_buckets                 # number of 16-bit weights in the file
+    a = np.frombuffer(init, '>i2', n_old, 8).astype(np.float32)
     W[:, :old] = a[:768 * old].reshape(768, old) / 255
     b[:old] = a[768 * old:769 * old] / 255
+    rows = a[769 * old:].reshape(old_buckets, 2 * old) / 64
     v[:] = 0
-    v[:old] = a[769 * old:770 * old] / 64
-    v[hidden:hidden + old] = a[770 * old:771 * old] / 64
-    c[0] = struct.unpack_from('>i', raw, 8 + 2 * len(a))[0] / (255 * 64)
+    v[:, :old] = rows[:, :old]                                      # one old row is broadcast to every bucket
+    v[:, hidden:hidden + old] = rows[:, old:]
+    c[:] = np.frombuffer(init, '>i4', old_buckets, 8 + 2 * n_old) / (255 * 64)
     base_lr = 0.0015
 params = [W, b, v, c]
 m1 = [np.zeros_like(p) for p in params]
@@ -92,8 +98,10 @@ def forward(idx):
     xs = inputs(idx)
     acc = [x @ W + b for x in xs]
     hid = np.concatenate([np.clip(a, 0, 1) for a in acc], axis=1)
-    pred = 1 / (1 + np.exp(-(hid @ v + c[0])))
-    return xs, acc, hid, pred
+    row = idx % N                                   # the same formula as Network.evaluate
+    bucket = np.clip((ptr[row + 1] - ptr[row] - 2) * buckets // 32, 0, buckets - 1)
+    pred = 1 / (1 + np.exp(-(np.einsum('ij,ij->i', hid, v[bucket]) + c[bucket])))
+    return xs, acc, hid, pred, bucket
 
 step, epochs, batch = 0, int(os.environ.get('EPOCHS', 24)), 8192
 decay = float(os.environ.get('WD', 0))              # decoupled weight decay on the weights
@@ -103,12 +111,13 @@ for epoch in range(epochs):
     rng.shuffle(train)
     for start in range(0, len(train) - batch + 1, batch):
         idx = train[start:start + batch]
-        xs, acc, hid, pred = forward(idx)
+        xs, acc, hid, pred, bucket = forward(idx)
         dout = 2 * (pred - target[idx % N]) * pred * (1 - pred) / batch
-        dhid = np.outer(dout, v)
+        dhid = dout[:, None] * v[bucket]
+        chosen = dout[:, None] * (bucket[:, None] == np.arange(buckets))      # each row's error, in its bucket
         dacc = [dhid[:, k * hidden:(k + 1) * hidden] * ((acc[k] > 0) & (acc[k] < 1)) for k in range(2)]
         grads = [xs[0].T @ dacc[0] + xs[1].T @ dacc[1], dacc[0].sum(0) + dacc[1].sum(0),
-                 hid.T @ dout, np.array([dout.sum()], np.float32)]
+                 chosen.T @ hid, chosen.sum(0)]
         step += 1
         for p, g, a, s in zip(params, grads, m1, m2):
             a += 0.1 * (g - a)
@@ -133,6 +142,6 @@ if os.environ.get('KEEP') == 'best':        # by default the last epoch is saved
 
 q = lambda a, k: np.clip(np.round(a * k), -32768, 32767).astype('>i2').tobytes()
 with open(out, 'wb') as f:
-    f.write(struct.pack('>if', hidden, blend))
+    f.write(struct.pack('>if', hidden | (buckets << 16 if buckets > 1 else 0), blend))
     f.write(q(W, 255) + q(b, 255) + q(v, 64))
-    f.write(struct.pack('>i', int(round(float(c[0]) * 255 * 64))))
+    f.write(np.round(c.astype(np.float64) * 255 * 64).astype('>i4').tobytes())

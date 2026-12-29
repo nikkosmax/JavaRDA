@@ -8,7 +8,7 @@ import java.util.List;
 
 /** Entry point: speaks UCI on standard input and output. Bad input is reported, never fatal. */
 public final class Uci {
-    public static final String VERSION = "JavaRDA 0.7.2";
+    public static final String VERSION = "JavaRDA 0.7.5";
     private static final int MAX_THREADS = 64;
     private static Game game;
     private static Search search;
@@ -62,10 +62,17 @@ public final class Uci {
             System.out.println("option name Ponder type check default false");
             System.out.println("option name Move Overhead type spin default 50 min 0 max 5000");
             System.out.println("option name Clear Hash type button");
+            System.out.println("option name SyzygyPath type string default <empty>");
             System.out.println("uciok");
         } else if (t[0].equals("setoption")) {
             halt();
-            setOption(line.toLowerCase(java.util.Locale.ROOT));
+            String lower = line.toLowerCase(java.util.Locale.ROOT);
+            int at = lower.indexOf("name syzygypath");
+            // Folder names are case sensitive, so this value is taken from the line as typed.
+            if (at >= 0) {
+                int value = lower.indexOf(" value ", at);
+                Syzygy.setPath(value < 0 ? "" : line.substring(value + 7).trim());
+            } else setOption(lower);
         } else if (t[0].equals("isready")) {
             if (ownBook) book();
             table();

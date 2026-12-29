@@ -169,6 +169,7 @@ public final class Search {
             for (long k : earlier) keys[keyCount++] = k;
             rootMoves = root.legalMoves();
             if (only != null && !only.isEmpty()) rootMoves.retainAll(only);
+            if (Syzygy.enabled()) Syzygy.keepBest(root, rootMoves);
             int n = 0;
             for (Move m : rootMoves) lists[0][n++] = m;
             rate(boards[0], 0, n, 0, null);
@@ -276,6 +277,13 @@ public final class Search {
                 if (alpha >= beta) return alpha;
             }
             boolean pv = beta - alpha > 1;
+
+            // Table positions are looked up right after a capture or pawn move, when the 50-move count is zero.
+            if (ply > 0 && excluded[ply] == 0 && b.halfmoveClock == 0 && Syzygy.enabled()) {
+                int result = Syzygy.probe(b);
+                // Below the mate scores, so that a real mate is still preferred.
+                if (result != Syzygy.MISSING) return result == 2 ? WIN - 1000 - ply : result == -2 ? -WIN + 1000 + ply : result;
+            }
 
             final int skip = excluded[ply];
             long entry = table.probe(key);

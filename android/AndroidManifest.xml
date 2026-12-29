@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="javarda.app" android:versionCode="10" android:versionName="0.7.2">
+    package="javarda.app" android:versionCode="12" android:versionName="0.7.5">
     <uses-sdk android:minSdkVersion="21" android:targetSdkVersion="33" />
     <application android:label="JavaRDA" android:theme="@android:style/Theme.Material.NoActionBar">
         <activity android:name=".MainActivity" android:exported="true"

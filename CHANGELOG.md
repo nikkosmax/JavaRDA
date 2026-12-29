@@ -1,5 +1,17 @@
 # Unreleased
 
+- Network and trainer support output buckets chosen by piece count (`BUCKETS=8` when training). Single-output networks
+  load and play as before. No bucketed network has been trained or tested; no strength gain is claimed.
+
+# 0.7.5
+
+* Eight output buckets, chosen by piece count; network retrained on 20 self-play data files (about 38 million positions).
+* Syzygy .rtbw probing up to 5 pieces (UCI option SyzygyPath), own reader. No .rtbz. Strength effect not measured.
+* Fixed 12000 nodes: +15 Elo [-4, +33] over 837 games against the bucket net trained on 16 files;
+  +20 [-7, +49] over 408 games against the 0.7.3 net. Neither interval excludes zero. No timed match for this net.
+
+# 0.7.3
+
 - New network, same shape, trained on about 31 million positions (0.7.2 used 16.1 million): +51 Elo [+22, +81] against
   the previous one over 363 self-play games at 12000 nodes a move (SPRT stopped there). The Stockfish figure has not
   been measured with it.

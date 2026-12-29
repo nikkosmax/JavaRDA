@@ -1,4 +1,4 @@
-# JavaRDA 0.7.2
+# JavaRDA 0.7.5
 
 **Java Recursive Depth Analyzer**, a chess engine and Android app.
 
@@ -93,7 +93,7 @@ shipped. Held-out error did not predict playing strength here, so judge networks
 ## Unfinished
 
 See CHANGELOG.md for what was measured. Hand-written evaluation weights are untuned, more than 2 threads has
-never been strength-tested, there are no tablebases, and the app has not been run on a phone by the author.
+never been strength-tested, tablebase support is new (Syzygy .rtbw only, up to 5 pieces, set SyzygyPath; no .rtbz) and not strength-tested, and the app has not been run on a phone by the author.
 
 ## Credits
 
