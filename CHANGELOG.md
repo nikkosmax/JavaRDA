@@ -3,6 +3,11 @@
 - Network and trainer support output buckets chosen by piece count (`BUCKETS=8` when training). Single-output networks
   load and play as before. No bucketed network has been trained or tested; no strength gain is claimed.
 
+# 0.7.6
+
+* Network widened from 128 to 256 hidden units (continued from the 0.7.5 net on the same data).
+* 5+0.05, 500 games against 0.7.5: W158 D226 L116, +29 Elo [+7, +52], no failures. About 7% fewer nodes per second.
+
 # 0.7.5
 
 * Eight output buckets, chosen by piece count; network retrained on 20 self-play data files (about 38 million positions).
