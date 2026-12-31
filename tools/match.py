@@ -63,7 +63,9 @@ def worker():
         try: fen, a_white = jobs.get_nowait()
         except queue.Empty: break
         board = chess.Board(fen); clock = {True: base, False: base}; game = object(); score = None
-        while not board.is_game_over(claim_draw=True) and board.ply() < 500:
+        # Draws count only once they have happened: claim_draw would also end games where a
+        # repetition is merely available to the side to move.
+        while not (board.is_game_over() or board.is_repetition(3) or board.is_fifty_moves()) and board.ply() < 500:
             key = 'a' if board.turn == a_white else 'b'
             begun = time.time()
             try:
@@ -81,7 +83,7 @@ def worker():
             clock[board.turn] += inc
             board.push(r.move)
         if score is None:
-            o = board.outcome(claim_draw=True)
+            o = board.outcome()
             score = 0.5 if o is None or o.winner is None else float(o.winner == a_white)
         with lock:
             wdl[0 if score == 1 else 1 if score == 0.5 else 2] += 1
