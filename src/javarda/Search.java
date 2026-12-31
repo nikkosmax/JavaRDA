@@ -298,7 +298,8 @@ public final class Search {
                 }
             }
 
-            int eval = check ? -INF : entry != 0 && Table.eval(entry) > -16000 ? Table.eval(entry) : Evaluator.evaluate(b);
+            int raw = check ? -INF : entry != 0 && Table.eval(entry) > -16000 ? Table.eval(entry) : Evaluator.evaluate(b);
+            int eval = check ? -INF : corrected(b, raw);
             evals[ply] = eval;
             boolean improving = !check && ply >= 2 && eval > evals[ply - 2];
             if (!pv && !check && skip == 0 && Math.abs(beta) < WIN) {
@@ -388,9 +389,48 @@ public final class Search {
             }
             keyCount--;
             if (searched == 0) return skip != 0 ? alpha : check ? -MATE + ply : 0;
-            if (skip == 0) table.store(key, bestCode, toTable(best, ply), check ? -16000 : eval, depth,
+            // Learn from this node unless a capture decided it or the bound says nothing about the error.
+            if (skip == 0 && !check && Math.abs(best) < WIN
+                    && (bestCode == 0 || isQuiet(b, Move.fromCode(bestCode)))
+                    && !(best >= beta && best <= eval) && !(best <= original && best >= eval))
+                learn(b, best - eval, depth);
+            if (skip == 0) table.store(key, bestCode, toTable(best, ply), check ? -16000 : raw, depth,
                     best >= beta ? Table.LOWER : best > original ? Table.EXACT : Table.UPPER);
             return best;
+        }
+
+        /** Index of a pair of piece sets in a correction table. */
+        private int mix(long x, long y) {
+            long h = x * 0x9E3779B97F4A7C15L ^ y * 0xC2B2AE3D27D4EB4FL;
+            return (int) ((h ^ h >>> 29) >>> 20) & 16383;
+        }
+
+        private int pawnIndex(Board b) { return mix(b.bb[6 + Board.PAWN], b.bb[6 - Board.PAWN]); }
+
+        /** Where one side's pieces other than pawns stand; side is 1 for white, -1 for black. */
+        private int pieceIndex(Board b, int side) {
+            long minors = b.bb[6 + side * Board.KNIGHT] * 3 + b.bb[6 + side * Board.BISHOP] * 5;
+            long majors = b.bb[6 + side * Board.ROOK] * 7 + b.bb[6 + side * Board.QUEEN] * 11 + b.bb[6 + side * Board.KING] * 13;
+            return mix(minors, majors);
+        }
+
+        private int corrected(Board b, int eval) {
+            int stm = b.whiteToMove ? 1 : 0;
+            int sum = table.correction[stm][pawnIndex(b)] + table.correction[2 + stm][pieceIndex(b, 1)]
+                    + table.correction[4 + stm][pieceIndex(b, -1)];
+            return eval + sum / 512;
+        }
+
+        private void learn(Board b, int error, int depth) {
+            int stm = b.whiteToMove ? 1 : 0, weight = Math.min(depth + 1, 16);
+            int target = Math.max(-256, Math.min(256, error)) * 256;
+            blend(table.correction[stm], pawnIndex(b), target, weight);
+            blend(table.correction[2 + stm], pieceIndex(b, 1), target, weight);
+            blend(table.correction[4 + stm], pieceIndex(b, -1), target, weight);
+        }
+
+        private void blend(int[] row, int i, int target, int weight) {
+            row[i] = Math.max(-64 * 256, Math.min(64 * 256, (row[i] * (256 - weight) + target * weight) / 256));
         }
 
         /** Captures and promotions only, or every reply when in check. */
@@ -409,8 +449,10 @@ public final class Search {
             }
             boolean check = ply < MAX_PLY - 24 && b.inCheck(b.whiteToMove);
             int stand = -INF, best = -MATE + ply, original = alpha, bestCode = 0;
+            int raw = -16000;
             if (!check) {
-                stand = entry != 0 && Table.eval(entry) > -16000 ? Table.eval(entry) : Evaluator.evaluate(b);
+                raw = entry != 0 && Table.eval(entry) > -16000 ? Table.eval(entry) : Evaluator.evaluate(b);
+                stand = corrected(b, raw);
                 if (stand >= beta) return stand;
                 if (stand > alpha) alpha = stand;
                 best = stand;
@@ -433,7 +475,7 @@ public final class Search {
                 if (s > alpha) { alpha = s; bestCode = m.code; }
                 if (alpha >= beta) break;
             }
-            table.store(key, bestCode, toTable(best, ply), check ? -16000 : stand, 0,
+            table.store(key, bestCode, toTable(best, ply), raw, 0,
                     best >= beta ? Table.LOWER : best > original ? Table.EXACT : Table.UPPER);
             return best;
         }

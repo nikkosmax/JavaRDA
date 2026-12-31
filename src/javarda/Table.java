@@ -13,6 +13,8 @@ public final class Table {
     private final int mask;
     private volatile int age;
     final int[][] history = new int[13][64];
+    /** How far search results have differed from the static evaluation, by side and by pawns, white pieces and black pieces (x256). */
+    final int[][] correction = new int[6][16384];
     final int[] continuation = new int[832 * 832];     // (earlier piece, target) x (piece, target)
     final int[] captures = new int[832 * 7];           // (piece, target, captured type)
 
@@ -28,6 +30,7 @@ public final class Table {
         for (int[] row : history) java.util.Arrays.fill(row, 0);
         java.util.Arrays.fill(continuation, 0);
         java.util.Arrays.fill(captures, 0);
+        for (int[] row : correction) java.util.Arrays.fill(row, 0);
     }
 
     /** Permille of the table written by the current search, estimated from the first thousand slots. */
